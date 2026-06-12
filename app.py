@@ -1,7 +1,7 @@
 import streamlit as st
+import pickle
 
 from utils.predict import predict_depression
-from utils.preprocess import get_risk
 
 st.set_page_config(
     page_title="Student Depression Analyzer",
@@ -9,79 +9,74 @@ st.set_page_config(
     layout="wide"
 )
 
-st.title(
-    "🎓 Student Depression Analyzer"
+st.title("🎓 Student Depression Analyzer")
+
+with open(
+    "models/categories.pkl",
+    "rb"
+) as f:
+    categories = pickle.load(f)
+
+gender = st.selectbox(
+    "Gender",
+    categories["Gender"]
 )
 
-st.markdown(
-"""
-Predict depression risk using
-Artificial Neural Networks.
-"""
+age = st.slider(
+    "Age",
+    18,
+    60,
+    22
 )
 
-col1, col2 = st.columns(2)
+academic_pressure = st.slider(
+    "Academic Pressure",
+    0,
+    5,
+    2
+)
 
-with col1:
+cgpa = st.slider(
+    "CGPA",
+    0.0,
+    10.0,
+    7.0
+)
 
-    gender = st.selectbox(
-        "Gender",
-        ["Male", "Female"]
-    )
+study_satisfaction = st.slider(
+    "Study Satisfaction",
+    0,
+    5,
+    3
+)
 
-    age = st.slider(
-        "Age",
-        18,
-        60,
-        22
-    )
+study_hours = st.slider(
+    "Study Hours",
+    0,
+    16,
+    6
+)
 
-    academic_pressure = st.slider(
-        "Academic Pressure",
-        0,
-        5,
-        2
-    )
+financial_stress = st.slider(
+    "Financial Stress",
+    0,
+    5,
+    2
+)
 
-    cgpa = st.slider(
-        "CGPA",
-        0.0,
-        10.0,
-        7.0
-    )
+suicidal = st.selectbox(
+    "Suicidal Thoughts",
+    categories[
+        "Have you ever had suicidal thoughts ?"
+    ]
+)
 
-    study_satisfaction = st.slider(
-        "Study Satisfaction",
-        0,
-        5,
-        3
-    )
-
-with col2:
-
-    study_hours = st.slider(
-        "Study Hours",
-        0,
-        16,
-        6
-    )
-
-    financial_stress = st.slider(
-        "Financial Stress",
-        0,
-        5,
-        2
-    )
-
-    suicidal = st.selectbox(
-        "Suicidal Thoughts",
-        ["No", "Yes"]
-    )
-
-    family_history = st.selectbox(
-        "Family Mental Illness",
-        ["No", "Yes"]
-    )
+family_history = st.selectbox(
+    "Family Mental Illness",
+    categories[
+        "Family History of Mental Illness"
+    ]
+)
 
 if st.button("Predict"):
 
@@ -89,16 +84,16 @@ if st.button("Predict"):
 
         "Gender": gender,
         "Age": age,
-        "City": "Mumbai",
-        "Profession": "Student",
+        "City": categories["City"][0],
+        "Profession": categories["Profession"][0],
         "Academic Pressure": academic_pressure,
         "Work Pressure": 0,
         "CGPA": cgpa,
         "Study Satisfaction": study_satisfaction,
         "Job Satisfaction": 0,
-        "Sleep Duration": "7-8 hours",
-        "Dietary Habits": "Moderate",
-        "Degree": "B.Tech",
+        "Sleep Duration": categories["Sleep Duration"][0],
+        "Dietary Habits": categories["Dietary Habits"][0],
+        "Degree": categories["Degree"][0],
         "Have you ever had suicidal thoughts ?": suicidal,
         "Work/Study Hours": study_hours,
         "Financial Stress": financial_stress,
@@ -107,18 +102,25 @@ if st.button("Predict"):
 
     prob = predict_depression(user)
 
-    st.subheader("Result")
-
     st.metric(
         "Depression Probability",
         f"{prob*100:.2f}%"
     )
 
-    risk = get_risk(prob)
+    if prob >= 0.75:
 
-    if prob > 0.75:
-        st.error(f"⚠️ {risk}")
-    elif prob > 0.40:
-        st.warning(f"⚠️ {risk}")
+        st.error(
+            "High Risk"
+        )
+
+    elif prob >= 0.40:
+
+        st.warning(
+            "Moderate Risk"
+        )
+
     else:
-        st.success(f"✅ {risk}")
+
+        st.success(
+            "Low Risk"
+        )

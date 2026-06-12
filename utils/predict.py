@@ -14,7 +14,7 @@ with open(
     scaler = pickle.load(f)
 
 with open(
-    "models/label_encoders.pkl",
+    "models/encoders.pkl",
     "rb"
 ) as f:
     encoders = pickle.load(f)
@@ -27,11 +27,11 @@ with open(
 
 def predict_depression(user_data):
 
-    df = pd.DataFrame(
-        [user_data]
-    )
+    df = pd.DataFrame([user_data])
 
     for col, encoder in encoders.items():
+
+        df[col] = df[col].astype(str)
 
         df[col] = encoder.transform(
             df[col]
@@ -41,9 +41,9 @@ def predict_depression(user_data):
 
     scaled = scaler.transform(df)
 
-    pred = model.predict(
+    prediction = model.predict(
         scaled,
         verbose=0
     )[0][0]
 
-    return pred
+    return float(prediction)

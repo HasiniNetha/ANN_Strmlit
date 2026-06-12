@@ -1,4 +1,5 @@
 import pandas as pd
+import numpy as np
 import pickle
 
 from sklearn.model_selection import train_test_split
@@ -6,20 +7,68 @@ from sklearn.preprocessing import LabelEncoder
 from sklearn.preprocessing import StandardScaler
 
 from tensorflow.keras.models import Sequential
-from tensorflow.keras.layers import Dense
-from tensorflow.keras.layers import Dropout
+from tensorflow.keras.layers import Dense, Dropout
 from tensorflow.keras.callbacks import EarlyStopping
+
+# ======================
+# LOAD DATA
+# ======================
 
 df = pd.read_csv(
     "data/Student Depression Dataset.csv"
 )
 
-df.drop("id", axis=1, inplace=True)
+if "id" in df.columns:
+    df.drop("id", axis=1, inplace=True)
 
-target = "Depression"
+# ======================
+# HANDLE MISSING VALUES
+# ======================
 
-X = df.drop(target, axis=1)
-y = df[target]
+for col in df.columns:
+
+    if df[col].dtype == "object":
+
+        df[col] = df[col].fillna(
+            df[col].mode()[0]
+        )
+
+    else:
+
+        df[col] = df[col].fillna(
+            df[col].median()
+        )
+
+# ======================
+# TARGET
+# ======================
+
+TARGET = "Depression"
+
+X = df.drop(TARGET, axis=1)
+y = df[TARGET]
+
+# ======================
+# SAVE CATEGORIES
+# ======================
+
+categories = {}
+
+for col in X.select_dtypes(include="object").columns:
+
+    categories[col] = sorted(
+        X[col].astype(str).unique()
+    )
+
+with open(
+    "models/categories.pkl",
+    "wb"
+) as f:
+    pickle.dump(categories, f)
+
+# ======================
+# LABEL ENCODING
+# ======================
 
 encoders = {}
 
@@ -34,10 +83,14 @@ for col in X.select_dtypes(include="object").columns:
     encoders[col] = le
 
 with open(
-    "models/label_encoders.pkl",
+    "models/encoders.pkl",
     "wb"
 ) as f:
     pickle.dump(encoders, f)
+
+# ======================
+# FEATURE LIST
+# ======================
 
 feature_columns = X.columns.tolist()
 
@@ -46,6 +99,10 @@ with open(
     "wb"
 ) as f:
     pickle.dump(feature_columns, f)
+
+# ======================
+# SCALE
+# ======================
 
 scaler = StandardScaler()
 
@@ -57,6 +114,10 @@ with open(
 ) as f:
     pickle.dump(scaler, f)
 
+# ======================
+# SPLIT
+# ======================
+
 X_train, X_test, y_train, y_test = train_test_split(
     X_scaled,
     y,
@@ -64,6 +125,10 @@ X_train, X_test, y_train, y_test = train_test_split(
     random_state=42,
     stratify=y
 )
+
+# ======================
+# ANN
+# ======================
 
 model = Sequential([
 
@@ -79,6 +144,8 @@ model = Sequential([
         32,
         activation="relu"
     ),
+
+    Dropout(0.2),
 
     Dense(
         16,
@@ -103,7 +170,7 @@ early_stop = EarlyStopping(
     restore_best_weights=True
 )
 
-history = model.fit(
+model.fit(
     X_train,
     y_train,
     validation_split=0.1,
@@ -117,7 +184,7 @@ loss, acc = model.evaluate(
     y_test
 )
 
-print(f"Accuracy : {acc:.4f}")
+print("Accuracy:", round(acc, 4))
 
 model.save(
     "models/ann_model.keras"
